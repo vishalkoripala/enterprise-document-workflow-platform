@@ -19,7 +19,7 @@ const HrDashboard = lazy(() => import('./pages/HrDashboard'));
 const UserManagement = lazy(() => import('./pages/UserManagement'));
 
 // Configure Axios Defaults
-axios.defaults.baseURL = 'http://localhost:8080';
+axios.defaults.baseURL = ''; // Nginx will proxy /api to the backend
 
 // Simple GET Request Cache to deduplicate rapid fetches
 const apiCache = new Map();
