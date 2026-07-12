@@ -163,7 +163,24 @@ public class WorkflowServiceImpl implements WorkflowService {
         }
 
         applicationRepository.save(app);
-        notificationService.sendNotification(app.getCandidate(), notifTitle, notifMsg);
+        
+        User notificationTarget = app.getCandidate();
+        if (app.getAiAnalysisJson() != null) {
+            try {
+                java.util.Map<String, Object> analysis = new com.fasterxml.jackson.databind.ObjectMapper().readValue(app.getAiAnalysisJson(), java.util.Map.class);
+                if (analysis.get("email") != null && !((String)analysis.get("email")).isEmpty()) {
+                    String aiEmail = (String) analysis.get("email");
+                    if (aiEmail.contains("@")) {
+                        notificationTarget = new User();
+                        notificationTarget.setId(app.getCandidate().getId());
+                        notificationTarget.setFullName(app.getCandidate().getFullName());
+                        notificationTarget.setEmail(aiEmail);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        
+        notificationService.sendNotification(notificationTarget, notifTitle, notifMsg);
         
         return jobService.getApplicationById(applicationId, hr);
     }

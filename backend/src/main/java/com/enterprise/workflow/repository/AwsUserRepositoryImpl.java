@@ -21,6 +21,9 @@ public class AwsUserRepositoryImpl implements UserRepository {
 
     public AwsUserRepositoryImpl(DynamoDbEnhancedClient enhancedClient) {
         this.table = enhancedClient.table("Users", TableSchema.fromBean(UserDynamo.class));
+        try {
+            this.table.createTable();
+        } catch (Exception e) {}
     }
 
     private User mapToUser(UserDynamo dynamo) {

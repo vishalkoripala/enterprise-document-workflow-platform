@@ -45,6 +45,9 @@ public class AwsJobRepositoryImpl implements JobRepository {
         job.setPreferredSkills(dynamo.getPreferredSkills());
         job.setDescription(dynamo.getDescription());
         job.setResponsibilities(dynamo.getResponsibilities());
+        job.setHrContactNumber(dynamo.getHrContactNumber());
+        job.setHrEmail(dynamo.getHrEmail());
+        job.setInterviewTime(dynamo.getInterviewTime());
         if (dynamo.getStatus() != null) {
             job.setStatus(JobStatus.valueOf(dynamo.getStatus()));
         }
@@ -71,6 +74,9 @@ public class AwsJobRepositoryImpl implements JobRepository {
         dynamo.setPreferredSkills(job.getPreferredSkills());
         dynamo.setDescription(job.getDescription());
         dynamo.setResponsibilities(job.getResponsibilities());
+        dynamo.setHrContactNumber(job.getHrContactNumber());
+        dynamo.setHrEmail(job.getHrEmail());
+        dynamo.setInterviewTime(job.getInterviewTime());
         if (job.getStatus() != null) {
             dynamo.setStatus(job.getStatus().name());
         }

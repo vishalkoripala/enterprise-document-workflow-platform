@@ -1,25 +1,56 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
-import Login from './pages/Login';
-import Register from './pages/Register';
-import EmployeeDashboard from './pages/EmployeeDashboard';
-import AdminDashboard from './pages/AdminDashboard';
-import DocumentDetails from './pages/DocumentDetails';
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const EmployeeDashboard = lazy(() => import('./pages/EmployeeDashboard'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const DocumentDetails = lazy(() => import('./pages/DocumentDetails'));
 import Navbar from './components/Navbar';
-import AiDashboard from './pages/AiDashboard';
-import JobListings from './pages/JobListings';
-import JobDetails from './pages/JobDetails';
-import ApplyJob from './pages/ApplyJob';
-import CandidateApplications from './pages/CandidateApplications';
-import CandidateProfile from './pages/CandidateProfile';
-import ReviewerWorkspace from './pages/ReviewerWorkspace';
-import HrDashboard from './pages/HrDashboard';
-import UserManagement from './pages/UserManagement';
+const AiDashboard = lazy(() => import('./pages/AiDashboard'));
+const JobListings = lazy(() => import('./pages/JobListings'));
+const JobDetails = lazy(() => import('./pages/JobDetails'));
+const ApplyJob = lazy(() => import('./pages/ApplyJob'));
+const CandidateApplications = lazy(() => import('./pages/CandidateApplications'));
+const CandidateProfile = lazy(() => import('./pages/CandidateProfile'));
+const ReviewerWorkspace = lazy(() => import('./pages/ReviewerWorkspace'));
+const HrDashboard = lazy(() => import('./pages/HrDashboard'));
+const UserManagement = lazy(() => import('./pages/UserManagement'));
 
 // Configure Axios Defaults
 axios.defaults.baseURL = 'http://localhost:8080';
+
+// Simple GET Request Cache to deduplicate rapid fetches
+const apiCache = new Map();
+axios.interceptors.request.use(config => {
+  if (config.method === 'get') {
+    const url = config.url;
+    const cached = apiCache.get(url);
+    if (cached && Date.now() - cached.timestamp < 10000) {
+      // Return cached promise if within 10 seconds
+      config.adapter = () => Promise.resolve({
+        data: cached.data,
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config: config,
+        request: {}
+      });
+    }
+  }
+  return config;
+});
+
+axios.interceptors.response.use(response => {
+  if (response.config.method === 'get') {
+    apiCache.set(response.config.url, {
+      data: response.data,
+      timestamp: Date.now()
+    });
+  }
+  return response;
+});
 
 function App() {
   const [user, setUser] = useState(null);
@@ -74,34 +105,41 @@ function App() {
     <Router>
       <div className="app-container">
         {user && <Navbar user={user} onLogout={handleLogout} />}
-        <Routes>
-          <Route path="/login" element={!user ? <Login onLogin={handleLogin} /> : <Navigate to="/dashboard" />} />
-          <Route path="/register" element={!user ? <Register onLogin={handleLogin} /> : <Navigate to="/dashboard" />} />
-          
-          <Route path="/dashboard" element={
-            user ? (
-              user.role === 'ADMIN' ? <AdminDashboard user={user} /> :
-              user.role === 'REVIEWER' ? <ReviewerWorkspace user={user} /> :
-              <EmployeeDashboard user={user} />
-            ) : <Navigate to="/login" />
-          } />
-          
-          <Route path="/document/:id" element={user ? <DocumentDetails user={user} /> : <Navigate to="/login" />} />
-          <Route path="/ai-dashboard" element={user ? (user.role === 'EMPLOYEE' ? <Navigate to="/dashboard" /> : <AiDashboard user={user} />) : <Navigate to="/login" />} />
-          
-          {/* Recruitment Workflow Routes */}
-          <Route path="/jobs" element={user ? <JobListings user={user} /> : <Navigate to="/login" />} />
-          <Route path="/jobs/:id" element={user ? <JobDetails user={user} /> : <Navigate to="/login" />} />
-          <Route path="/jobs/:id/apply" element={user ? <ApplyJob user={user} /> : <Navigate to="/login" />} />
-          <Route path="/jobs/:jobId/applications/:appId" element={user && user.role !== 'EMPLOYEE' ? <CandidateProfile user={user} /> : <Navigate to="/login" />} />
-          <Route path="/my-applications" element={user ? <CandidateApplications user={user} /> : <Navigate to="/login" />} />
-          
-          {/* Recruitment Automation Routes */}
-          <Route path="/hr-dashboard" element={user && user.role === 'ADMIN' ? <HrDashboard user={user} /> : <Navigate to="/dashboard" />} />
-          <Route path="/user-management" element={user && user.role === 'ADMIN' ? <UserManagement user={user} /> : <Navigate to="/dashboard" />} />
+        <Suspense fallback={
+          <div className="loading-container" style={{ minHeight: '80vh', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+            <div className="spinner"></div>
+            <p style={{marginLeft: '15px', color: '#64748b'}}>Loading page module...</p>
+          </div>
+        }>
+          <Routes>
+            <Route path="/login" element={!user ? <Login onLogin={handleLogin} /> : <Navigate to="/dashboard" />} />
+            <Route path="/register" element={!user ? <Register onLogin={handleLogin} /> : <Navigate to="/dashboard" />} />
+            
+            <Route path="/dashboard" element={
+              user ? (
+                user.role === 'ADMIN' ? <AdminDashboard user={user} /> :
+                user.role === 'REVIEWER' ? <ReviewerWorkspace user={user} /> :
+                <EmployeeDashboard user={user} />
+              ) : <Navigate to="/login" />
+            } />
+            
+            <Route path="/document/:id" element={user ? <DocumentDetails user={user} /> : <Navigate to="/login" />} />
+            <Route path="/ai-dashboard" element={user ? (user.role === 'EMPLOYEE' ? <Navigate to="/dashboard" /> : <AiDashboard user={user} />) : <Navigate to="/login" />} />
+            
+            {/* Recruitment Workflow Routes */}
+            <Route path="/jobs" element={user ? <JobListings user={user} /> : <Navigate to="/login" />} />
+            <Route path="/jobs/:id" element={user ? <JobDetails user={user} /> : <Navigate to="/login" />} />
+            <Route path="/jobs/:id/apply" element={user ? <ApplyJob user={user} /> : <Navigate to="/login" />} />
+            <Route path="/jobs/:jobId/applications/:appId" element={user && user.role !== 'EMPLOYEE' ? <CandidateProfile user={user} /> : <Navigate to="/login" />} />
+            <Route path="/my-applications" element={user ? <CandidateApplications user={user} /> : <Navigate to="/login" />} />
+            
+            {/* Recruitment Automation Routes */}
+            <Route path="/hr-dashboard" element={user && user.role === 'ADMIN' ? <HrDashboard user={user} /> : <Navigate to="/dashboard" />} />
+            <Route path="/user-management" element={user && user.role === 'ADMIN' ? <UserManagement user={user} /> : <Navigate to="/dashboard" />} />
 
-          <Route path="*" element={<Navigate to={user ? "/dashboard" : "/login"} />} />
-        </Routes>
+            <Route path="*" element={<Navigate to={user ? "/dashboard" : "/login"} />} />
+          </Routes>
+        </Suspense>
       </div>
     </Router>
   );

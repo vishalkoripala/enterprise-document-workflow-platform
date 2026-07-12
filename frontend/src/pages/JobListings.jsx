@@ -10,7 +10,7 @@ function JobListings({ user }) {
   const [newJob, setNewJob] = useState({
     title: '', department: '', employmentType: 'Full-time', experienceRequired: '',
     location: '', salaryRange: '', requiredSkills: '', preferredSkills: '',
-    description: '', responsibilities: ''
+    description: '', responsibilities: '', hrContactNumber: '', hrEmail: '', interviewTime: ''
   });
   const navigate = useNavigate();
 
@@ -143,6 +143,23 @@ function JobListings({ user }) {
               <div className="form-group">
                 <label>Responsibilities</label>
                 <textarea className="form-control" rows="4" value={newJob.responsibilities} onChange={e => setNewJob({...newJob, responsibilities: e.target.value})} required></textarea>
+              </div>
+              <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem', padding: '1rem', background: 'rgba(99, 102, 241, 0.05)', borderRadius: '8px', border: '1px dashed var(--panel-border)' }}>
+                <div style={{ flex: 1 }}>
+                  <h4 style={{ marginBottom: '12px', fontSize: '0.95rem', color: 'var(--accent-indigo)' }}>HR Defaults (Optional)</h4>
+                  <div className="form-group">
+                    <label>HR Contact Number</label>
+                    <input type="text" className="form-control" value={newJob.hrContactNumber} onChange={e => setNewJob({...newJob, hrContactNumber: e.target.value})} placeholder="+1 234 567 8900" />
+                  </div>
+                  <div className="form-group">
+                    <label>HR Email</label>
+                    <input type="email" className="form-control" value={newJob.hrEmail} onChange={e => setNewJob({...newJob, hrEmail: e.target.value})} placeholder="hr@enterprise.com" />
+                  </div>
+                  <div className="form-group">
+                    <label>Default Interview Time</label>
+                    <input type="text" className="form-control" value={newJob.interviewTime} onChange={e => setNewJob({...newJob, interviewTime: e.target.value})} placeholder="e.g. Rolling Basis or specific date" />
+                  </div>
+                </div>
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>

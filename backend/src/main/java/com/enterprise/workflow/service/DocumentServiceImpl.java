@@ -77,7 +77,7 @@ public class DocumentServiceImpl implements DocumentService {
         System.out.println("UPLOAD ID AFTER SAVE = " + doc.getId());
 
         auditLogRepository.save(new AuditLog(doc, "UPLOADED", "Document successfully uploaded by employee: " + employee.getFullName(), employee));
-        notificationService.sendNotification(employee, "Document Uploaded", "Your document '" + doc.getTitle() + "' was uploaded successfully.");
+        // notificationService.sendNotification(employee, "Document Uploaded", "Your document '" + doc.getTitle() + "' was uploaded successfully.");
 
         triggerAiProcessingPipeline(doc.getId());
         System.out.println("UPLOAD ID AFTER SAVE = " + doc.getId());
@@ -109,73 +109,27 @@ System.out.println("CALLING getDocumentDetails WITH ID = " + doc.getId());
                 .collect(Collectors.toList());
     }
 
-    // @Override
-    // @Transactional
-    // public DocumentResponse getDocumentDetails(Long id, User user) {
-    //     Document doc = documentRepository.findById(id)
-    //             .orElseThrow(() -> new IllegalArgumentException("Document not found"));
-
-    //     if (user.getRole() == Role.EMPLOYEE && !doc.getUploadedBy().getId().equals(user.getId())) {
-    //         throw new IllegalArgumentException("Access Denied: You do not own this document.");
-    //     }
-
-    //     List<Metadata> metaList = metadataRepository.findByDocument(doc);
-    //     List<Comment> commentList = commentRepository.findByDocumentOrderByCreatedAtAsc(doc);
-    //     List<AuditLog> logList = auditLogRepository.findByDocumentOrderByCreatedAtDesc(doc);
-
-    //     DocumentResponse resp = mapToResponseSimple(doc);
-    //     resp.setMetadata(metaList.stream().map(m -> new MetadataDTO(m.getMetaKey(), m.getMetaValue())).collect(Collectors.toList()));
-    //     resp.setComments(commentList.stream().map(c -> new CommentDTO(c.getId(), c.getUser().getFullName(), c.getComment(), c.getStatusAtComment().name(), c.getCreatedAt())).collect(Collectors.toList()));
-    //     resp.setHistory(logList.stream().map(l -> new AuditLogDTO(l.getAction(), l.getDetails(), l.getPerformedBy() != null ? l.getPerformedBy().getFullName() : "System", l.getCreatedAt())).collect(Collectors.toList()));
-
-    //     return resp;
-    // }
     @Override
-@Transactional
-public DocumentResponse getDocumentDetails(Long id, User user) {
+    @Transactional
+    public DocumentResponse getDocumentDetails(Long id, User user) {
+        Document doc = documentRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Document not found"));
 
-    System.out.println("Document ID = " + id);
+        if (user.getRole() == Role.EMPLOYEE && !doc.getUploadedBy().getId().equals(user.getId())) {
+            throw new IllegalArgumentException("Access Denied: You do not own this document.");
+        }
 
-    Document doc = documentRepository.findById(id)
-            .orElseThrow(() -> {
-                System.out.println("DOCUMENT NOT FOUND");
-                return new IllegalArgumentException("Document not found");
-            });
+        List<Metadata> metaList = metadataRepository.findByDocument(doc);
+        List<Comment> commentList = commentRepository.findByDocumentOrderByCreatedAtAsc(doc);
+        List<AuditLog> logList = auditLogRepository.findByDocumentOrderByCreatedAtDesc(doc);
 
-    System.out.println("Document Found");
+        DocumentResponse resp = mapToResponseSimple(doc);
+        resp.setMetadata(metaList.stream().map(m -> new MetadataDTO(m.getMetaKey(), m.getMetaValue())).collect(Collectors.toList()));
+        resp.setComments(commentList.stream().map(c -> new CommentDTO(c.getId(), c.getUser().getFullName(), c.getComment(), c.getStatusAtComment().name(), c.getCreatedAt())).collect(Collectors.toList()));
+        resp.setHistory(logList.stream().map(l -> new AuditLogDTO(l.getAction(), l.getDetails(), l.getPerformedBy() != null ? l.getPerformedBy().getFullName() : "System", l.getCreatedAt())).collect(Collectors.toList()));
 
-    System.out.println("Uploaded By = " + doc.getUploadedBy());
-
-    System.out.println("Current User = " + user.getFullName());
-
-    if (user.getRole() == Role.EMPLOYEE &&
-            !doc.getUploadedBy().getId().equals(user.getId())) {
-
-        System.out.println("ACCESS DENIED");
-
-        throw new IllegalArgumentException("Access Denied");
+        return resp;
     }
-
-    System.out.println("Access Granted");
-
-    List<Metadata> metaList = metadataRepository.findByDocument(doc);
-
-    System.out.println("Metadata Loaded");
-
-    List<Comment> commentList =
-            commentRepository.findByDocumentOrderByCreatedAtAsc(doc);
-
-    System.out.println("Comments Loaded");
-
-    List<AuditLog> logList =
-            auditLogRepository.findByDocumentOrderByCreatedAtDesc(doc);
-
-    System.out.println("Audit Loaded");
-
-    DocumentResponse resp = mapToResponseSimple(doc);
-
-    return resp;
-}
 
     @Override
     @Transactional
@@ -329,7 +283,7 @@ public DocumentResponse getDocumentDetails(Long id, User user) {
             documentRepository.save(doc);
 
             auditLogRepository.save(new AuditLog(doc, "CLASSIFIED", "Document classified as: " + docType, null));
-            notificationService.sendNotification(doc.getUploadedBy(), "AI Classified", "Document '" + doc.getTitle() + "' was classified as: " + docType);
+            // notificationService.sendNotification(doc.getUploadedBy(), "AI Classified", "Document '" + doc.getTitle() + "' was classified as: " + docType);
 
             final String finalDocType = docType;
             final String finalExtractedText = extracted;
@@ -407,7 +361,7 @@ public DocumentResponse getDocumentDetails(Long id, User user) {
             documentRepository.save(doc);
 
             auditLogRepository.save(new AuditLog(doc, "TEXT_EXTRACTED", "Successfully extracted text (" + extractedText.length() + " chars)", null));
-            notificationService.sendNotification(doc.getUploadedBy(), "Text Extracted", "AI text extraction completed for document '" + doc.getTitle() + "'.");
+            // notificationService.sendNotification(doc.getUploadedBy(), "Text Extracted", "AI text extraction completed for document '" + doc.getTitle() + "'.");
 
             executorService.schedule(() -> processMetadataExtraction(docId, docType), 2, TimeUnit.SECONDS);
         } catch (Exception e) {
@@ -591,7 +545,7 @@ public DocumentResponse getDocumentDetails(Long id, User user) {
             documentRepository.save(doc);
 
             auditLogRepository.save(new AuditLog(doc, "METADATA_EXTRACTED", "Extracted " + metadataList.size() + " key-value metadata fields.", null));
-            notificationService.sendNotification(doc.getUploadedBy(), "Metadata Extracted", "Key entity extraction completed for document '" + doc.getTitle() + "'.");
+            // notificationService.sendNotification(doc.getUploadedBy(), "Metadata Extracted", "Key entity extraction completed for document '" + doc.getTitle() + "'.");
 
             executorService.schedule(() -> processAiSummaryGeneration(docId, docType), 2, TimeUnit.SECONDS);
         } catch (Exception e) {

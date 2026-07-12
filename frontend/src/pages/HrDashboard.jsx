@@ -15,6 +15,13 @@ function HrDashboard({ user }) {
   // Modals state
   const [showAcceptModal, setShowAcceptModal] = useState(false);
   
+  const openAcceptModal = () => {
+    setInterviewTime(selectedApp?.jobInterviewTime || '');
+    setHrContactNumber(selectedApp?.jobHrContactNumber || '');
+    setHrEmail(selectedApp?.jobHrEmail || '');
+    setShowAcceptModal(true);
+  };
+  
   // Accept form state
   const [interviewTime, setInterviewTime] = useState('');
   const [hrContactNumber, setHrContactNumber] = useState('');
@@ -96,7 +103,7 @@ function HrDashboard({ user }) {
         </div>
       </div>
 
-      <div className="dashboard-grid" style={{ gridTemplateColumns: '1fr 2.5fr', height: 'calc(100vh - 180px)', gap: '24px' }}>
+      <div className="dashboard-grid" style={{ gridTemplateColumns: 'minmax(350px, 1fr) minmax(500px, 2.5fr)', height: 'calc(100vh - 180px)', gap: '24px' }}>
         
         {/* Application List (Left Panel) */}
         <div className="glass-panel" style={{ padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
@@ -132,12 +139,12 @@ function HrDashboard({ user }) {
                         transition: 'var(--transition)'
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                        <div style={{ fontWeight: 600, color: 'var(--text-title)', fontSize: '0.95rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px', gap: '8px' }}>
+                        <div style={{ fontWeight: 600, color: 'var(--text-title)', fontSize: '0.95rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {ai?.name || app.candidateName}
                         </div>
                         {app.candidateScore != null && (
-                          <div className={`badge ${app.candidateScore >= 75 ? 'approved' : 'rejected'}`} style={{ padding: '2px 6px', fontSize: '0.7rem' }}>
+                          <div className={`badge ${app.candidateScore >= 75 ? 'approved' : 'rejected'}`} style={{ padding: '2px 6px', fontSize: '0.7rem', flexShrink: 0 }}>
                             {app.candidateScore} Score
                           </div>
                         )}
@@ -272,20 +279,20 @@ function HrDashboard({ user }) {
                 <div style={{ display: 'flex', gap: '16px' }}>
                   <button 
                     className="btn btn-success" 
-                    onClick={() => setShowAcceptModal(true)} 
+                    onClick={openAcceptModal} 
                     disabled={submitting}
-                    style={{ flex: 1, padding: '14px', justifyContent: 'center', fontSize: '1rem' }}
+                    style={{ flex: 1, padding: '14px', justifyContent: 'center', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}
                   >
-                    <CheckCircle size={20} /> Shortlist & Invite
+                    {submitting ? <div className="spinner" style={{width: '20px', height: '20px'}}></div> : <CheckCircle size={20} />} Shortlist & Invite
                   </button>
                   
                   <button 
                     className="btn btn-danger" 
                     onClick={() => handleAction('REJECT')} 
                     disabled={submitting}
-                    style={{ flex: 1, padding: '14px', justifyContent: 'center', fontSize: '1rem' }}
+                    style={{ flex: 1, padding: '14px', justifyContent: 'center', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}
                   >
-                    <XCircle size={20} /> Reject Candidate
+                    {submitting ? <div className="spinner" style={{width: '20px', height: '20px'}}></div> : <XCircle size={20} />} Reject Candidate
                   </button>
                 </div>
               </div>
@@ -329,7 +336,9 @@ function HrDashboard({ user }) {
                 className="btn btn-success" 
                 onClick={() => handleAction('ACCEPT', { interviewTime, hrContactNumber, hrEmail })}
                 disabled={!interviewTime || !hrContactNumber || !hrEmail || submitting}
+                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
               >
+                {submitting ? <div className="spinner" style={{width: '18px', height: '18px'}}></div> : null}
                 Send Invitation
               </button>
             </div>

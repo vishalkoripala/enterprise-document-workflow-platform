@@ -1,0 +1,9 @@
+{
+  "name": "email-processor-lambda",
+  "version": "1.0.0",
+  "description": "AWS Lambda function to send emails via SMTP triggered by SNS",
+  "main": "index.js",
+  "dependencies": {
+    "nodemailer": "^6.9.13"
+  }
+}

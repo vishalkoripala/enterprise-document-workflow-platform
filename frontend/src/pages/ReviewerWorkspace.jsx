@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Eye, CheckSquare, ListTodo, Percent, ClipboardCheck, MessageSquare, CheckCircle, XCircle, FileText } from 'lucide-react';
@@ -13,7 +13,7 @@ function ReviewerWorkspace({ user }) {
 
   const navigate = useNavigate();
 
-  const fetchData = () => {
+  const fetchData = useCallback(() => {
     setLoading(true);
     
     // Fetch Assigned Documents
@@ -35,20 +35,18 @@ function ReviewerWorkspace({ user }) {
       console.error("Error fetching documents:", err);
       setLoading(false);
     });
-  };
+  }, []);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
 
-  const getFilteredList = () => {
+  const currentItems = useMemo(() => {
     if (activeTab === 'completed') {
       return documents.filter(d => ['APPROVED', 'REJECTED', 'CHANGES_REQUESTED'].includes(d.status));
     }
     return documents.filter(d => !['APPROVED', 'REJECTED', 'CHANGES_REQUESTED'].includes(d.status));
-  };
-
-  const currentItems = getFilteredList();
+  }, [activeTab, documents]);
 
   const parseAi = (jsonStr) => {
     try {

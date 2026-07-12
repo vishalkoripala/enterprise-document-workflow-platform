@@ -250,7 +250,7 @@ function AiDashboard({ user }) {
                           {match ? match.name : resDoc.title.replace(/(_resume|_|\d|\.pdf|\.docx)/gi, " ").trim()}
                         </td>
                         <td>
-                          {match ? match.name.toLowerCase().replace(" ", ".") + "@innovate.io" : "candidate@company.com"}
+                          {match && match.email ? match.email : (resDoc.email ? resDoc.email : "candidate@company.com")}
                         </td>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>

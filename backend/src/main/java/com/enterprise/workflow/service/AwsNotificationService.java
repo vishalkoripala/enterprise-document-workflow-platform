@@ -30,6 +30,9 @@ public class AwsNotificationService implements NotificationService {
     public AwsNotificationService(DynamoDbEnhancedClient enhancedClient, SnsClient snsClient) {
         this.table = enhancedClient.table("Notifications", TableSchema.fromBean(NotificationDynamo.class));
         this.snsClient = snsClient;
+        try {
+            this.table.createTable();
+        } catch (Exception e) {}
     }
 
     private Notification mapToNotification(NotificationDynamo d) {
@@ -82,6 +85,7 @@ public class AwsNotificationService implements NotificationService {
                 snsClient.publish(publishRequest);
             } catch (Exception e) {
                 System.err.println("Error publishing notification to SNS: " + e.getMessage());
+                // Silently swallow the exception so the app doesn't crash on 500 error
             }
         }
     }

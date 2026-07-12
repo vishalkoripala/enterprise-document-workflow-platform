@@ -113,6 +113,9 @@ public class JobController {
             return ResponseEntity.ok(jobService.applyForJob(id, resumeFile, candidate));
         } catch (IOException | IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).build();
         }
     }
 

@@ -77,6 +77,9 @@ public class JobServiceImpl implements JobService {
         Job job = jobRepository.findById(app.getJobId()).orElse(null);
         if (job != null) {
             response.setJobTitle(job.getTitle());
+            response.setJobHrContactNumber(job.getHrContactNumber());
+            response.setJobHrEmail(job.getHrEmail());
+            response.setJobInterviewTime(job.getInterviewTime());
         }
         if (app.getCandidate() != null) {
             response.setCandidateName(app.getCandidate().getFullName());
@@ -128,6 +131,9 @@ public class JobServiceImpl implements JobService {
         job.setPreferredSkills(request.getPreferredSkills());
         job.setDescription(request.getDescription());
         job.setResponsibilities(request.getResponsibilities());
+        job.setHrContactNumber(request.getHrContactNumber());
+        job.setHrEmail(request.getHrEmail());
+        job.setInterviewTime(request.getInterviewTime());
         job.setStatus(JobStatus.OPEN);
         
         return mapToJobResponse(jobRepository.save(job));
@@ -149,6 +155,9 @@ public class JobServiceImpl implements JobService {
         job.setPreferredSkills(request.getPreferredSkills());
         job.setDescription(request.getDescription());
         job.setResponsibilities(request.getResponsibilities());
+        job.setHrContactNumber(request.getHrContactNumber());
+        job.setHrEmail(request.getHrEmail());
+        job.setInterviewTime(request.getInterviewTime());
         
         return mapToJobResponse(jobRepository.save(job));
     }

@@ -7,6 +7,8 @@ import { FileCheck, Calendar, Briefcase, File, CheckCircle, Clock } from 'lucide
 function CandidateApplications() {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 3; // Show 3 applications per page
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -52,7 +54,16 @@ function CandidateApplications() {
         </div>
       ) : (
         <div className="grid-container" style={{ gridTemplateColumns: '1fr' }}>
-          {applications.map(app => {
+          {(() => {
+            const sortedApplications = [...applications].sort((a, b) => new Date(b.appliedAt) - new Date(a.appliedAt));
+            const indexOfLastItem = currentPage * itemsPerPage;
+            const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+            const currentApplications = sortedApplications.slice(indexOfFirstItem, indexOfLastItem);
+            const totalPages = Math.ceil(sortedApplications.length / itemsPerPage);
+            
+            return (
+              <>
+                {currentApplications.map(app => {
             const stages = [
               "Applied", 
               "AI Analysis", 
@@ -197,7 +208,37 @@ function CandidateApplications() {
               </div>
             </div>
             );
-          })}
+            })}
+            
+            {/* Pagination Controls */}
+            {applications.length > itemsPerPage && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--panel-border)', borderRadius: '12px', marginTop: '16px' }}>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                  Showing {Math.min((currentPage - 1) * itemsPerPage + 1, applications.length)} to {Math.min(currentPage * itemsPerPage, applications.length)} of {applications.length}
+                </span>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button 
+                    className="btn btn-outline" 
+                    disabled={currentPage === 1} 
+                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                    style={{ padding: '6px 12px', fontSize: '0.85rem' }}
+                  >
+                    Previous
+                  </button>
+                  <button 
+                    className="btn btn-outline" 
+                    disabled={currentPage >= Math.ceil(applications.length / itemsPerPage)} 
+                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, Math.ceil(applications.length / itemsPerPage)))}
+                    style={{ padding: '6px 12px', fontSize: '0.85rem' }}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+            </>
+            );
+          })()}
         </div>
       )}
     </main>

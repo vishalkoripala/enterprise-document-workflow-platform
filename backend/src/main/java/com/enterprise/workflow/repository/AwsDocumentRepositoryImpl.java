@@ -27,6 +27,11 @@ public class AwsDocumentRepositoryImpl implements DocumentRepository {
     public AwsDocumentRepositoryImpl(DynamoDbEnhancedClient enhancedClient, UserRepository userRepository) {
         this.table = enhancedClient.table("Documents", TableSchema.fromBean(DocumentDynamo.class));
         this.userRepository = userRepository;
+        try {
+            this.table.createTable();
+        } catch (Exception e) {
+            // Table already exists or cannot be created
+        }
     }
 
     private Document mapToDocument(DocumentDynamo dynamo) {

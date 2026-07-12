@@ -17,8 +17,20 @@ public class Job {
     private JobStatus status;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private String hrContactNumber;
+    private String hrEmail;
+    private String interviewTime;
 
     public Job() {}
+
+    public String getHrContactNumber() { return hrContactNumber; }
+    public void setHrContactNumber(String hrContactNumber) { this.hrContactNumber = hrContactNumber; }
+
+    public String getHrEmail() { return hrEmail; }
+    public void setHrEmail(String hrEmail) { this.hrEmail = hrEmail; }
+
+    public String getInterviewTime() { return interviewTime; }
+    public void setInterviewTime(String interviewTime) { this.interviewTime = interviewTime; }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

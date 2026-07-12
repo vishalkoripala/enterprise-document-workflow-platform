@@ -12,7 +12,20 @@ public class JobRequest {
     private String description;
     private String responsibilities;
 
+    private String hrContactNumber;
+    private String hrEmail;
+    private String interviewTime;
+
     public JobRequest() {}
+
+    public String getHrContactNumber() { return hrContactNumber; }
+    public void setHrContactNumber(String hrContactNumber) { this.hrContactNumber = hrContactNumber; }
+
+    public String getHrEmail() { return hrEmail; }
+    public void setHrEmail(String hrEmail) { this.hrEmail = hrEmail; }
+
+    public String getInterviewTime() { return interviewTime; }
+    public void setInterviewTime(String interviewTime) { this.interviewTime = interviewTime; }
 
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }

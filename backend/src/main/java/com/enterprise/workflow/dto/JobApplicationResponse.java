@@ -33,7 +33,20 @@ public class JobApplicationResponse {
     private LocalDateTime appliedAt;
     private LocalDateTime updatedAt;
 
+    private String jobHrContactNumber;
+    private String jobHrEmail;
+    private String jobInterviewTime;
+
     public JobApplicationResponse() {}
+
+    public String getJobHrContactNumber() { return jobHrContactNumber; }
+    public void setJobHrContactNumber(String jobHrContactNumber) { this.jobHrContactNumber = jobHrContactNumber; }
+
+    public String getJobHrEmail() { return jobHrEmail; }
+    public void setJobHrEmail(String jobHrEmail) { this.jobHrEmail = jobHrEmail; }
+
+    public String getJobInterviewTime() { return jobInterviewTime; }
+    public void setJobInterviewTime(String jobInterviewTime) { this.jobInterviewTime = jobInterviewTime; }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { FileUp, FileText, ArrowRight, CheckCircle2, AlertCircle, Clock, Eye, Trash2 } from 'lucide-react';
@@ -10,9 +10,11 @@ function EmployeeDashboard({ user }) {
   const [selectedFile, setSelectedFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
   const navigate = useNavigate();
 
-  const fetchDocuments = () => {
+  const fetchDocuments = useCallback(() => {
     axios.get('/api/documents')
       .then(res => {
         setDocuments(res.data);
@@ -22,14 +24,14 @@ function EmployeeDashboard({ user }) {
         console.error(err);
         setLoading(false);
       });
-  };
+  }, []);
 
   useEffect(() => {
     fetchDocuments();
-    // Poll documents every 5 seconds to show real-time pipeline status updates
-    const interval = setInterval(fetchDocuments, 5000);
+    // Poll documents every 30 seconds to show real-time pipeline status updates without overloading
+    const interval = setInterval(fetchDocuments, 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [fetchDocuments]);
 
   const handleFileChange = (e) => {
     setSelectedFile(e.target.files[0]);
@@ -58,6 +60,7 @@ function EmployeeDashboard({ user }) {
         setUploading(false);
         setShowUploadModal(false);
         setSelectedFile(null);
+        setCurrentPage(1); // Reset to first page on new upload
         fetchDocuments();
       })
       .catch(err => {
@@ -68,8 +71,8 @@ function EmployeeDashboard({ user }) {
 
   // Stats computation
   const total = documents.length;
-  const approved = documents.filter(d => d.status === 'APPROVED').count || documents.filter(d => d.status === 'APPROVED').length;
-  const rejected = documents.filter(d => d.status === 'REJECTED').length;
+  const approved = useMemo(() => documents.filter(d => d.status === 'APPROVED').length, [documents]);
+  const rejected = useMemo(() => documents.filter(d => d.status === 'REJECTED').length, [documents]);
   const pending = total - approved - rejected;
 
   const getStatusBadgeClass = (status) => {
@@ -83,6 +86,13 @@ function EmployeeDashboard({ user }) {
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
+
+  // Sort and paginate documents
+  const sortedDocuments = useMemo(() => [...documents].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), [documents]);
+  const indexOfLastItem = currentPage * itemsPerPage;
+  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+  const currentDocuments = useMemo(() => sortedDocuments.slice(indexOfFirstItem, indexOfLastItem), [sortedDocuments, indexOfFirstItem, indexOfLastItem]);
+  const totalPages = Math.ceil(sortedDocuments.length / itemsPerPage);
 
   return (
     <main className="main-wrapper">
@@ -173,7 +183,7 @@ function EmployeeDashboard({ user }) {
                 </tr>
               </thead>
               <tbody>
-                {documents.map(doc => (
+                {currentDocuments.map(doc => (
                   <tr key={doc.id}>
                     <td style={{ fontWeight: 600, color: 'var(--text-title)' }}>{doc.title}</td>
                     <td><span className="badge uploaded" style={{ padding: '2px 8px' }}>{doc.fileType}</span></td>
@@ -194,6 +204,33 @@ function EmployeeDashboard({ user }) {
                 ))}
               </tbody>
             </table>
+            
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px', borderTop: '1px solid var(--panel-border)' }}>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                  Showing {indexOfFirstItem + 1} to {Math.min(indexOfLastItem, documents.length)} of {documents.length}
+                </span>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button 
+                    className="btn btn-outline" 
+                    disabled={currentPage === 1} 
+                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                    style={{ padding: '6px 12px', fontSize: '0.85rem' }}
+                  >
+                    Previous
+                  </button>
+                  <button 
+                    className="btn btn-outline" 
+                    disabled={currentPage === totalPages} 
+                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                    style={{ padding: '6px 12px', fontSize: '0.85rem' }}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

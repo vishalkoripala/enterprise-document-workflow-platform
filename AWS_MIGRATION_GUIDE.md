@@ -427,54 +427,84 @@ java -jar target/workflow-0.0.1-SNAPSHOT.jar --spring.profiles.active=aws --serv
 
 ---
 
-## Phase 4: Notification Alerts Setup with Amazon SNS
+## Phase 4: Serverless Email Automation (SNS + Lambda)
 
-The application uses an SNS client bean configuration and an SNS notification service implementation that publishes workflow events directly to an SNS Topic.
+Instead of relying on rigid SNS email subscriptions, the application uses an event-driven architecture where SNS triggers a Python AWS Lambda function. This Lambda function parses the event and sends a direct, unbranded transactional email to candidates using a standard SMTP server (e.g., Gmail).
 
-### 1. Create SNS Topic & Subscription
+### 1. Create the SNS Topic
 1. Go to the **Amazon SNS Console**.
 2. Select **Topics** > **Create Topic**.
 3. **Type**: Select **Standard**.
 4. **Name**: `enterprise-workflow-notifications`.
-5. Copy the generated **Topic ARN** (e.g., `arn:aws:sns:us-east-1:123456789012:enterprise-workflow-notifications`).
-6. Inside the Topic details, click **Create subscription**.
-7. **Protocol**: Choose **Email**.
-8. **Endpoint**: Enter your administrator or reviewer email address.
-9. Click **Create subscription** and click the confirmation link in the confirmation email sent by AWS.
+5. Copy the generated **Topic ARN**.
 
 ### 2. Configure Environment Variables
-Add the topic ARN to your environment variables or production `.env` file:
+Add the topic ARN to your backend `.env` file:
 ```env
-AWS_SNS_TOPIC_ARN=arn:aws:sns:us-east-1:123456789012:enterprise-workflow-notifications
+AWS_SNS_TOPIC_ARN=arn:aws:sns:REGION:ACCOUNT_ID:enterprise-workflow-notifications
 ```
 
----
+### 3. Create the AWS Lambda Email Processor
+1. Go to the **AWS Lambda Console** and click **Create Function**.
+2. **Name**: `EmailProcessor`
+3. **Runtime**: Select **Python 3.12**
+4. Click **Create function**.
+5. In the Code source editor, paste the following Python script (requires zero external dependencies):
 
-## Phase 5: Optional Lambda Automation
-For event-driven background processing, you can register an AWS Lambda function triggered by S3 uploads:
+```python
+import smtplib
+import os
+import re
+from email.message import EmailMessage
 
-```mermaid
-sequenceDiagram
-    participant User
-    participant S3 as Amazon S3
-    participant Lambda as AWS Lambda
-    participant Textract as Amazon Textract
-    participant Gemini as Google Gemini API
-    participant DDB as DynamoDB
-    participant SNS as Amazon SNS
-
-    User->>S3: Upload Document File
-    S3->>Lambda: Trigger Event (s3:ObjectCreated:Put)
-    activate Lambda
-    Lambda->>Textract: Extract Text from Document
-    Textract-->>Lambda: Raw Extracted Text
-    Lambda->>Gemini: Parse Text & Generate Structured JSON
-    Gemini-->>Lambda: Structured Profile/Entities
-    Lambda->>DDB: Save metadata to 'Documents' Table
-    Lambda->>SNS: Publish Alert: "Processing Complete"
-    SNS-->>User: Receive email alert
-    deactivate Lambda
+def lambda_handler(event, context):
+    try:
+        sns_message = event['Records'][0]['Sns']['Message']
+        
+        email_match = re.search(r'Alert for User:\s*(.*?)\n', sns_message)
+        title_match = re.search(r'Subject:\s*(.*?)\n', sns_message)
+        details_match = re.search(r'Details:\s*([\s\S]*?)Generated automatically', sns_message)
+        
+        if not (email_match and title_match and details_match):
+            return {'statusCode': 400, 'body': 'Invalid message format'}
+            
+        candidate_email = email_match.group(1).strip()
+        subject = title_match.group(1).strip()
+        email_body = details_match.group(1).strip()
+        
+        smtp_email = os.environ['SMTP_EMAIL']
+        smtp_password = os.environ['SMTP_PASSWORD']
+        
+        msg = EmailMessage()
+        msg.set_content(email_body)
+        msg['Subject'] = subject
+        msg['From'] = f"Enterprise Workflow <{smtp_email}>"
+        msg['To'] = candidate_email
+        
+        with smtplib.SMTP_SSL('smtp.gmail.com', 465) as smtp:
+            smtp.login(smtp_email, smtp_password)
+            smtp.send_message(msg)
+            
+        return {'statusCode': 200, 'body': 'Email sent successfully!'}
+        
+    except Exception as e:
+        return {'statusCode': 500, 'body': 'Failed to send email.'}
 ```
+6. Click **Deploy**.
+
+### 4. Configure Lambda Environment Variables
+Go to the **Configuration** tab in your Lambda function, select **Environment variables**, and add:
+*   `SMTP_EMAIL`: Your Gmail address (e.g., `youremail@gmail.com`)
+*   `SMTP_PASSWORD`: A 16-character App Password generated from your Google Account settings.
+
+### 5. Connect SNS to Lambda
+1. Go back to your SNS Topic in the AWS Console (or go to **Subscriptions** > **Create subscription**).
+2. **Topic ARN**: If it's not already filled in, select or paste the Topic ARN you created in Step 1.
+3. **Protocol**: Choose **AWS Lambda**.
+4. **Endpoint**: Select your `EmailProcessor` function from the dropdown.
+5. Click **Create subscription**.
+
+Now, whenever HR approves an application, your Java backend publishes to SNS, and this Lambda function instantly emails the candidate!
 
 ---
 

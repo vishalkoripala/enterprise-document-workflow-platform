@@ -25,6 +25,9 @@ public class AwsAuditLogRepositoryImpl implements AuditLogRepository {
     public AwsAuditLogRepositoryImpl(DynamoDbEnhancedClient enhancedClient, UserRepository userRepository) {
         this.table = enhancedClient.table("AuditLogs", TableSchema.fromBean(AuditLogDynamo.class));
         this.userRepository = userRepository;
+        try {
+            this.table.createTable();
+        } catch (Exception e) {}
     }
 
     private AuditLog mapToAuditLog(AuditLogDynamo dynamo) {

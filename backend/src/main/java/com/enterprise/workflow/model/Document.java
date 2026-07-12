@@ -4,7 +4,11 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "documents")
+@Table(name = "documents", indexes = {
+    @Index(name = "idx_status", columnList = "status"),
+    @Index(name = "idx_assigned_reviewer", columnList = "assigned_reviewer_id"),
+    @Index(name = "idx_uploaded_by", columnList = "uploaded_by_id")
+})
 public class Document {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,11 +42,11 @@ public class Document {
     @Column(name = "ai_analysis_json", columnDefinition = "LONGTEXT")
     private String aiAnalysisJson;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "uploaded_by_id", nullable = false)
     private User uploadedBy;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "assigned_reviewer_id")
     private User assignedReviewer;
 

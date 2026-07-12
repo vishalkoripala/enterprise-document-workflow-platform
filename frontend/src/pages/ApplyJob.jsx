@@ -31,8 +31,11 @@ function ApplyJob({ user }) {
     const formData = new FormData();
     formData.append('file', file);
 
+    const token = localStorage.getItem('token');
     axios.post(`/api/jobs/${id}/apply`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
     })
       .then(res => {
         setSuccess(true);

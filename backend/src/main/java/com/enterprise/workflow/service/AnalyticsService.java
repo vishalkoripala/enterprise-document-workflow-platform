@@ -37,53 +37,75 @@ public class AnalyticsService {
         List<JobApplication> allApps = applicationRepository.findAll();
 
         long totalJobs = allJobs.size();
-        long openJobs = allJobs.stream().filter(j -> j.getStatus() == JobStatus.OPEN).count();
-        long closedJobs = allJobs.stream().filter(j -> j.getStatus() == JobStatus.CLOSED).count();
+        long openJobs = 0;
+        long closedJobs = 0;
+        for (Job j : allJobs) {
+            if (j.getStatus() == JobStatus.OPEN) openJobs++;
+            else if (j.getStatus() == JobStatus.CLOSED) closedJobs++;
+        }
 
         long totalApps = allApps.size();
-        
-        long pendingReviews = allApps.stream().filter(a -> 
-            a.getStatus() == JobApplicationStatus.AI_ANALYSIS || 
-            a.getStatus() == JobApplicationStatus.RECRUITER_REVIEW || 
-            a.getStatus() == JobApplicationStatus.HR_REVIEW ||
-            a.getStatus() == JobApplicationStatus.UNDER_REVIEW ||
-            a.getStatus() == JobApplicationStatus.MORE_INFO_REQUESTED
-        ).count();
-        
-        long approved = allApps.stream().filter(a -> a.getStatus() == JobApplicationStatus.OFFERED || a.getStatus() == JobApplicationStatus.HIRED).count();
-        long rejected = allApps.stream().filter(a -> a.getStatus() == JobApplicationStatus.REJECTED).count();
-        long interviews = allApps.stream().filter(a -> a.getStatus() == JobApplicationStatus.INTERVIEWING).count();
+        long pendingReviews = 0;
+        long approved = 0;
+        long rejected = 0;
+        long interviews = 0;
 
-        double avgCandidateScore = allApps.stream().filter(a -> a.getCandidateScore() != null).mapToDouble(JobApplication::getCandidateScore).average().orElse(0.0);
-        double avgMatchScore = allApps.stream().filter(a -> a.getMatchScore() != null).mapToDouble(JobApplication::getMatchScore).average().orElse(0.0);
+        double sumCandidateScore = 0;
+        long countCandidateScore = 0;
+        double sumMatchScore = 0;
+        long countMatchScore = 0;
 
-        // Calculate average hiring time (difference between HIRED updateAt and appliedAt, approx)
         double totalHiringTimeDays = 0;
         long hiredCount = 0;
-        for (JobApplication app : allApps) {
-            if (app.getStatus() == JobApplicationStatus.HIRED && app.getUpdatedAt() != null && app.getAppliedAt() != null) {
-                totalHiringTimeDays += Duration.between(app.getAppliedAt(), app.getUpdatedAt()).toDays();
-                hiredCount++;
-            }
-        }
-        double avgHiringTime = hiredCount > 0 ? totalHiringTimeDays / hiredCount : 0.0;
 
-        // Calculate Top Skills
         ObjectMapper mapper = new ObjectMapper();
         Map<String, Long> skillCounts = new HashMap<>();
-        for (JobApplication app : allApps) {
-            if (app.getAiAnalysisJson() != null) {
+
+        for (JobApplication a : allApps) {
+            JobApplicationStatus s = a.getStatus();
+            if (s == JobApplicationStatus.AI_ANALYSIS || s == JobApplicationStatus.RECRUITER_REVIEW || 
+                s == JobApplicationStatus.HR_REVIEW || s == JobApplicationStatus.UNDER_REVIEW || 
+                s == JobApplicationStatus.MORE_INFO_REQUESTED) {
+                pendingReviews++;
+            } else if (s == JobApplicationStatus.OFFERED || s == JobApplicationStatus.HIRED) {
+                approved++;
+            } else if (s == JobApplicationStatus.REJECTED) {
+                rejected++;
+            } else if (s == JobApplicationStatus.INTERVIEWING) {
+                interviews++;
+            }
+
+            if (a.getCandidateScore() != null) {
+                sumCandidateScore += a.getCandidateScore();
+                countCandidateScore++;
+            }
+            if (a.getMatchScore() != null) {
+                sumMatchScore += a.getMatchScore();
+                countMatchScore++;
+            }
+
+            if (s == JobApplicationStatus.HIRED && a.getUpdatedAt() != null && a.getAppliedAt() != null) {
+                totalHiringTimeDays += Duration.between(a.getAppliedAt(), a.getUpdatedAt()).toDays();
+                hiredCount++;
+            }
+
+            if (a.getAiAnalysisJson() != null) {
                 try {
-                    Map<String, Object> analysis = mapper.readValue(app.getAiAnalysisJson(), Map.class);
+                    Map<String, Object> analysis = mapper.readValue(a.getAiAnalysisJson(), Map.class);
                     List<String> skills = (List<String>) analysis.get("skills");
                     if (skills != null) {
-                        for (String s : skills) {
-                            skillCounts.put(s, skillCounts.getOrDefault(s, 0L) + 1);
+                        for (String sk : skills) {
+                            skillCounts.put(sk, skillCounts.getOrDefault(sk, 0L) + 1);
                         }
                     }
                 } catch (Exception ignored) {}
             }
         }
+
+        double avgCandidateScore = countCandidateScore > 0 ? sumCandidateScore / countCandidateScore : 0.0;
+        double avgMatchScore = countMatchScore > 0 ? sumMatchScore / countMatchScore : 0.0;
+        double avgHiringTime = hiredCount > 0 ? totalHiringTimeDays / hiredCount : 0.0;
+
         List<String> topSkills = skillCounts.entrySet().stream()
                 .sorted((e1, e2) -> e2.getValue().compareTo(e1.getValue()))
                 .limit(5)
@@ -111,22 +133,19 @@ public class AnalyticsService {
         List<Job> allJobs = jobRepository.findAll();
         List<JobApplication> allApps = applicationRepository.findAll();
 
-        // 1. Applications Per Job
-        List<Map<String, Object>> appsPerJob = new ArrayList<>();
-        Map<Long, Long> appCounts = allApps.stream().filter(a -> a.getJobId() != null).collect(Collectors.groupingBy(a -> a.getJobId(), Collectors.counting()));
-        for (Job job : allJobs) {
-            Map<String, Object> item = new HashMap<>();
-            // Truncate title for chart readability
-            String rawTitle = job.getTitle() != null ? job.getTitle() : "Untitled Job";
-            String title = rawTitle.length() > 15 ? rawTitle.substring(0, 15) + "..." : rawTitle;
-            item.put("name", title);
-            item.put("applications", appCounts.getOrDefault(job.getId(), 0L));
-            appsPerJob.add(item);
-        }
-
-        // 2. Candidate Score Distribution
+        Map<Long, Long> appCounts = new HashMap<>();
         int[] bins = new int[5]; // 0-20, 20-40, 40-60, 60-80, 80-100
+        
+        Map<Long, Long> recruiterTotalAssigned = new HashMap<>();
+        Map<Long, Long> recruiterApproved = new HashMap<>();
+
+        long applied = 0, reviewed = 0, interviewed = 0, offered = 0, hired = 0;
+
         for (JobApplication app : allApps) {
+            if (app.getJobId() != null) {
+                appCounts.put(app.getJobId(), appCounts.getOrDefault(app.getJobId(), 0L) + 1);
+            }
+            
             if (app.getCandidateScore() != null) {
                 double score = app.getCandidateScore();
                 if (score <= 20) bins[0]++;
@@ -135,7 +154,33 @@ public class AnalyticsService {
                 else if (score <= 80) bins[3]++;
                 else bins[4]++;
             }
+            
+            if (app.getAssignedRecruiter() != null) {
+                Long rId = app.getAssignedRecruiter().getId();
+                recruiterTotalAssigned.put(rId, recruiterTotalAssigned.getOrDefault(rId, 0L) + 1);
+                if (app.getStatus() == JobApplicationStatus.HR_REVIEW || app.getStatus() == JobApplicationStatus.HIRED || app.getStatus() == JobApplicationStatus.OFFERED) {
+                    recruiterApproved.put(rId, recruiterApproved.getOrDefault(rId, 0L) + 1);
+                }
+            }
+            
+            JobApplicationStatus s = app.getStatus();
+            applied++;
+            if (s != JobApplicationStatus.APPLIED && s != JobApplicationStatus.AI_ANALYSIS) reviewed++;
+            if (s == JobApplicationStatus.INTERVIEWING || s == JobApplicationStatus.HR_REVIEW || s == JobApplicationStatus.OFFERED || s == JobApplicationStatus.HIRED) interviewed++;
+            if (s == JobApplicationStatus.OFFERED || s == JobApplicationStatus.HIRED) offered++;
+            if (s == JobApplicationStatus.HIRED) hired++;
         }
+
+        List<Map<String, Object>> appsPerJob = new ArrayList<>();
+        for (Job job : allJobs) {
+            Map<String, Object> item = new HashMap<>();
+            String rawTitle = job.getTitle() != null ? job.getTitle() : "Untitled Job";
+            String title = rawTitle.length() > 15 ? rawTitle.substring(0, 15) + "..." : rawTitle;
+            item.put("name", title);
+            item.put("applications", appCounts.getOrDefault(job.getId(), 0L));
+            appsPerJob.add(item);
+        }
+
         List<Map<String, Object>> scoreDist = new ArrayList<>();
         String[] labels = {"0-20", "21-40", "41-60", "61-80", "81-100"};
         for (int i = 0; i < 5; i++) {
@@ -145,26 +190,15 @@ public class AnalyticsService {
             scoreDist.add(item);
         }
 
-        // 3. Recruiter Performance (Approvals/Rejections)
         List<User> recruiters = userRepository.findByRole(Role.REVIEWER);
         List<Map<String, Object>> recruiterPerf = new ArrayList<>();
         for (User rev : recruiters) {
-            long totalAssigned = allApps.stream().filter(a -> a.getAssignedRecruiter() != null && a.getAssignedRecruiter().getId().equals(rev.getId())).count();
-            long approved = allApps.stream().filter(a -> a.getAssignedRecruiter() != null && a.getAssignedRecruiter().getId().equals(rev.getId()) && (a.getStatus() == JobApplicationStatus.HR_REVIEW || a.getStatus() == JobApplicationStatus.HIRED || a.getStatus() == JobApplicationStatus.OFFERED)).count();
-            
             Map<String, Object> item = new HashMap<>();
             item.put("name", rev.getFullName());
-            item.put("Total Assigned", totalAssigned);
-            item.put("Approved to HR", approved);
+            item.put("Total Assigned", recruiterTotalAssigned.getOrDefault(rev.getId(), 0L));
+            item.put("Approved to HR", recruiterApproved.getOrDefault(rev.getId(), 0L));
             recruiterPerf.add(item);
         }
-
-        // 4. Hiring Funnel
-        long applied = allApps.size();
-        long reviewed = allApps.stream().filter(a -> a.getStatus() != JobApplicationStatus.APPLIED && a.getStatus() != JobApplicationStatus.AI_ANALYSIS).count();
-        long interviewed = allApps.stream().filter(a -> a.getStatus() == JobApplicationStatus.INTERVIEWING || a.getStatus() == JobApplicationStatus.HR_REVIEW || a.getStatus() == JobApplicationStatus.OFFERED || a.getStatus() == JobApplicationStatus.HIRED).count();
-        long offered = allApps.stream().filter(a -> a.getStatus() == JobApplicationStatus.OFFERED || a.getStatus() == JobApplicationStatus.HIRED).count();
-        long hired = allApps.stream().filter(a -> a.getStatus() == JobApplicationStatus.HIRED).count();
 
         List<Map<String, Object>> funnel = new ArrayList<>();
         funnel.add(Map.of("stage", "Applied", "count", applied));
@@ -173,10 +207,12 @@ public class AnalyticsService {
         funnel.add(Map.of("stage", "Offered", "count", offered));
         funnel.add(Map.of("stage", "Hired", "count", hired));
 
-        // 5. Job Status
-        long open = allJobs.stream().filter(j -> j.getStatus() == JobStatus.OPEN).count();
-        long closed = allJobs.stream().filter(j -> j.getStatus() == JobStatus.CLOSED).count();
-        long draft = allJobs.stream().filter(j -> j.getStatus() == JobStatus.DRAFT).count();
+        long open = 0, closed = 0, draft = 0;
+        for (Job j : allJobs) {
+            if (j.getStatus() == JobStatus.OPEN) open++;
+            else if (j.getStatus() == JobStatus.CLOSED) closed++;
+            else if (j.getStatus() == JobStatus.DRAFT) draft++;
+        }
         
         List<Map<String, Object>> jobStatusDist = new ArrayList<>();
         if (open > 0) jobStatusDist.add(Map.of("name", "Open", "value", open));
@@ -201,6 +237,8 @@ public class AnalyticsService {
         Map<String, Long> skillCounts = new HashMap<>();
 
         long strongHires = 0, hires = 0, interviews = 0;
+        long approved = 0, rejected = 0;
+        ObjectMapper mapper = new ObjectMapper();
 
         for (JobApplication app : allApps) {
             if (app.getCandidateScore() != null && app.getCandidate() != null) {
@@ -213,6 +251,20 @@ public class AnalyticsService {
                 scoreMap.put("name", app.getCandidate().getFullName());
                 scoreMap.put("score", app.getCandidateScore());
                 scoreMap.put("recommendation", rec);
+                
+                String extractedEmail = app.getCandidate().getEmail();
+                if (app.getAiAnalysisJson() != null) {
+                    try {
+                        Map<String, Object> analysis = mapper.readValue(app.getAiAnalysisJson(), Map.class);
+                        if (analysis.get("email") != null && !((String)analysis.get("email")).isEmpty()) {
+                            String aiEmail = (String) analysis.get("email");
+                            if (aiEmail.contains("@")) {
+                                extractedEmail = aiEmail;
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+                scoreMap.put("email", extractedEmail);
                 candidateScores.add(scoreMap);
 
                 Map<String, Object> prMap = new HashMap<>();
@@ -221,6 +273,7 @@ public class AnalyticsService {
                 prMap.put("durationSeconds", 1.5);
                 prMap.put("status", "CLASSIFIED");
                 prMap.put("applicationId", String.valueOf(app.getId()));
+                prMap.put("email", extractedEmail);
                 if (app.getResume() != null) {
                     prMap.put("documentId", String.valueOf(app.getResume().getId()));
                 }
@@ -229,7 +282,7 @@ public class AnalyticsService {
 
             if (app.getAiAnalysisJson() != null) {
                 try {
-                    Map<String, Object> analysis = new ObjectMapper().readValue(app.getAiAnalysisJson(), Map.class);
+                    Map<String, Object> analysis = mapper.readValue(app.getAiAnalysisJson(), Map.class);
                     List<String> skills = (List<String>) analysis.get("skills");
                     if (skills != null) {
                         for (String s : skills) {
@@ -237,6 +290,12 @@ public class AnalyticsService {
                         }
                     }
                 } catch (Exception ignored) {}
+            }
+            
+            if (app.getStatus() == JobApplicationStatus.HR_REVIEW || app.getStatus() == JobApplicationStatus.OFFERED || app.getStatus() == JobApplicationStatus.HIRED) {
+                approved++;
+            } else if (app.getStatus() == JobApplicationStatus.REJECTED) {
+                rejected++;
             }
         }
 
@@ -258,8 +317,6 @@ public class AnalyticsService {
         summary.put("hires", hires);
         summary.put("interviews", interviews);
         
-        long approved = allApps.stream().filter(a -> a.getStatus() == JobApplicationStatus.HR_REVIEW || a.getStatus() == JobApplicationStatus.OFFERED || a.getStatus() == JobApplicationStatus.HIRED).count();
-        long rejected = allApps.stream().filter(a -> a.getStatus() == JobApplicationStatus.REJECTED).count();
         summary.put("approvalRate", allApps.isEmpty() ? 0 : Math.round((approved * 100.0) / allApps.size()));
         summary.put("rejectionRate", allApps.isEmpty() ? 0 : Math.round((rejected * 100.0) / allApps.size()));
         
